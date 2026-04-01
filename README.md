@@ -115,6 +115,83 @@ To get started with this project locally, you can follow these steps:
 4. **Run the Application:**
     You can now run the application using the instructions in the Usage section below.
 
+## Podman (Windows)
+
+This project can be run inside **Podman on Windows** using the Podman machine (WSL2).
+
+### Architecture note (linux/arm64)
+
+On this machine, the Podman machine reports **`aarch64`**, so containers run as **linux/arm64**. Building/running **linux/amd64** images is **not supported** for this workflow.
+
+Verify:
+
+```bash
+podman info --format "{{.Host.Arch}}"
+podman image inspect f1-race-replay:podman-gui --format "{{.Os}}/{{.Architecture}}"
+```
+
+### Build
+
+```bash
+podman build -f Containerfile -t f1-race-replay:podman-gui .
+```
+
+### Mode A: WSLg native GUI (X11) (primary)
+
+This launches the **Qt GUI race selection** from inside the container, rendered on the host via WSLg.
+
+```bash
+podman run --rm -it ^
+  -e DISPLAY=:0 ^
+  -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir ^
+  -e PULSE_SERVER=/mnt/wslg/PulseServer ^
+  -v /tmp/.X11-unix:/tmp/.X11-unix ^
+  -v /mnt/wslg:/mnt/wslg ^
+  f1-race-replay:podman-gui
+```
+
+#### Smoke checks (X11 + Qt)
+
+Inside a running container (or by temporarily replacing the command), these should succeed:
+
+```bash
+xdpyinfo
+python -c "from PySide6.QtWidgets import QApplication; import sys; app=QApplication(sys.argv); print('Qt OK')"
+```
+
+#### Arcade / OpenGL risk gate (best-effort)
+
+Arcade uses OpenGL. Whether OpenGL is hardware-accelerated inside the container depends on WSLg/vGPU wiring.
+Use this probe to determine viability:
+
+```bash
+podman run --rm -it ^
+  --device /dev/dxg ^
+  -e DISPLAY=:0 ^
+  -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir ^
+  -e LD_LIBRARY_PATH=/usr/lib/wsl/lib ^
+  -v /tmp/.X11-unix:/tmp/.X11-unix ^
+  -v /mnt/wslg:/mnt/wslg ^
+  -v /usr/lib/wsl:/usr/lib/wsl ^
+  f1-race-replay:podman-gui ^
+  glxinfo -B
+```
+
+If `glxinfo -B` fails or reports software rendering (e.g. `llvmpipe`), **Arcade replay in-container may be slow/unusable**.
+In that case, use **Mode B (noVNC fallback)** (see below) for GUI selection and consider running the replay natively on the host as a supported fallback.
+
+#### Troubleshooting
+
+- If you see `Can't open display`:
+  - Verify `/mnt/wslg` exists in the Podman machine environment.
+  - Verify `/tmp/.X11-unix/X0` exists.
+- If Qt errors mention `xcb` / platform plugins:
+  - Rebuild the image; the container includes common `libxcb*` runtime dependencies, but missing deps can still cause failures.
+
+### Mode B: noVNC fallback (when X11/WSLg fails)
+
+If Mode A doesn’t work on your machine, use noVNC to access the GUI via a browser. This mode is implemented in Phase 01 Plan `01-02`.
+
 ## Usage
 
 **DEFAULT GUI MENU:** To use the new GUI menu system, you can simply run:

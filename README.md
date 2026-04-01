@@ -136,61 +136,9 @@ podman image inspect f1-race-replay:podman-gui --format "{{.Os}}/{{.Architecture
 podman build -f Containerfile -t f1-race-replay:podman-gui .
 ```
 
-### Mode A: WSLg native GUI (X11) (primary)
+### Mode B: noVNC fallback (recommended for remote Podman machine)
 
-This launches the **Qt GUI race selection** from inside the container, rendered on the host via WSLg.
-
-```bash
-podman run --rm -it ^
-  -e DISPLAY=:0 ^
-  -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir ^
-  -e PULSE_SERVER=/mnt/wslg/PulseServer ^
-  -v /tmp/.X11-unix:/tmp/.X11-unix ^
-  -v /mnt/wslg:/mnt/wslg ^
-  f1-race-replay:podman-gui
-```
-
-#### Smoke checks (X11 + Qt)
-
-Inside a running container (or by temporarily replacing the command), these should succeed:
-
-```bash
-xdpyinfo
-python -c "from PySide6.QtWidgets import QApplication; import sys; app=QApplication(sys.argv); print('Qt OK')"
-```
-
-#### Arcade / OpenGL risk gate (best-effort)
-
-Arcade uses OpenGL. Whether OpenGL is hardware-accelerated inside the container depends on WSLg/vGPU wiring.
-Use this probe to determine viability:
-
-```bash
-podman run --rm -it ^
-  --device /dev/dxg ^
-  -e DISPLAY=:0 ^
-  -e XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir ^
-  -e LD_LIBRARY_PATH=/usr/lib/wsl/lib ^
-  -v /tmp/.X11-unix:/tmp/.X11-unix ^
-  -v /mnt/wslg:/mnt/wslg ^
-  -v /usr/lib/wsl:/usr/lib/wsl ^
-  f1-race-replay:podman-gui ^
-  glxinfo -B
-```
-
-If `glxinfo -B` fails or reports software rendering (e.g. `llvmpipe`), **Arcade replay in-container may be slow/unusable**.
-In that case, use **Mode B (noVNC fallback)** (see below) for GUI selection and consider running the replay natively on the host as a supported fallback.
-
-#### Troubleshooting
-
-- If you see `Can't open display`:
-  - Verify `/mnt/wslg` exists in the Podman machine environment.
-  - Verify `/tmp/.X11-unix/X0` exists.
-- If Qt errors mention `xcb` / platform plugins:
-  - Rebuild the image; the container includes common `libxcb*` runtime dependencies, but missing deps can still cause failures.
-
-### Mode B: noVNC fallback (when X11/WSLg fails)
-
-If Mode A doesn’t work on your machine, use noVNC to access the GUI via a browser.
+If Podman is running against a **remote Podman machine** (common on Windows), noVNC is the most reliable way to access the GUI via a browser.
 
 Build the noVNC image target:
 
@@ -205,6 +153,49 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-novnc.ps1
 ```
 
 Open `http://localhost:6080/` and you should see the GUI (Qt) race selection window.
+
+### Mode A: WSLg native GUI (X11) (conditional)
+
+This launches the **Qt GUI race selection** from inside the container, rendered on the host via WSLg.
+
+**Prerequisites (must be true inside the Podman machine environment):**
+- `/mnt/wslg` exists
+- `/tmp/.X11-unix/X0` exists
+
+Run the smoke check first:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1 -Smoke
+```
+
+- If it prints `PASS: X11 connectivity + Qt import (Qt OK)` → Mode A is supported on your setup.
+- If it prints `UNSUPPORTED: WSLg/X11 sockets not present...` → use **Mode B (noVNC)**.
+
+To run Mode A:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1
+```
+
+#### Arcade / OpenGL risk gate (best-effort)
+
+Arcade uses OpenGL. Whether OpenGL is hardware-accelerated inside the container depends on WSLg/vGPU wiring.
+Use this probe to determine viability (only meaningful if Mode A smoke check supports X11):
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1 -WithGpu -Smoke
+```
+
+If `glxinfo -B` fails or reports software rendering (e.g. `llvmpipe`), **Arcade replay in-container may be slow/unusable**.
+In that case, use **Mode B (noVNC fallback)** (see below) for GUI selection and consider running the replay natively on the host as a supported fallback.
+
+#### Troubleshooting
+
+- If you see `Can't open display`:
+  - Verify `/mnt/wslg` exists in the Podman machine environment.
+  - Verify `/tmp/.X11-unix/X0` exists.
+- If Qt errors mention `xcb` / platform plugins:
+  - Rebuild the image; the container includes common `libxcb*` runtime dependencies, but missing deps can still cause failures.
 
 ### Run scripts (recommended)
 

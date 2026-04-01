@@ -10,6 +10,12 @@ $image = "f1-race-replay:podman-gui"
 
 if ($Smoke) {
   & (Join-Path $PSScriptRoot "smoke.ps1") -WithGpu:$WithGpu
+  if ($LASTEXITCODE -eq 42) {
+    Write-Host ""
+    Write-Host "UNSUPPORTED: WSLg/X11 cannot work with the current remote Podman machine environment." -ForegroundColor Yellow
+    Write-Host "Use noVNC fallback instead:" -ForegroundColor Yellow
+    Write-Host "  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-novnc.ps1" -ForegroundColor Yellow
+  }
   exit $LASTEXITCODE
 }
 

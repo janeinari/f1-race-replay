@@ -1,4 +1,4 @@
-FROM python:3.11-bookworm
+FROM python:3.11-bookworm AS base
 
 WORKDIR /app
 
@@ -49,3 +49,19 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . /app
 
 CMD ["python", "main.py"]
+
+
+FROM base AS novnc
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    xvfb \
+    fluxbox \
+    x11vnc \
+    novnc \
+    websockify \
+    && rm -rf /var/lib/apt/lists/*
+
+EXPOSE 6080
+
+# Runs a lightweight desktop + VNC + noVNC bridge, then starts the app with DISPLAY=:1.
+CMD ["bash", "-lc", "set -euo pipefail; export DISPLAY=:1; Xvfb :1 -screen 0 1280x800x24 -nolisten tcp & sleep 0.2; fluxbox >/tmp/fluxbox.log 2>&1 & x11vnc -display :1 -nopw -forever -shared -rfbport 5900 >/tmp/x11vnc.log 2>&1 & websockify --web=/usr/share/novnc/ 6080 localhost:5900 >/tmp/websockify.log 2>&1 & exec python main.py"]

@@ -190,7 +190,29 @@ In that case, use **Mode B (noVNC fallback)** (see below) for GUI selection and 
 
 ### Mode B: noVNC fallback (when X11/WSLg fails)
 
-If Mode A doesn’t work on your machine, use noVNC to access the GUI via a browser. This mode is implemented in Phase 01 Plan `01-02`.
+If Mode A doesn’t work on your machine, use noVNC to access the GUI via a browser.
+
+Build the noVNC image target:
+
+```bash
+podman build -f Containerfile --target novnc -t f1-race-replay:podman-novnc .
+```
+
+Run it:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-novnc.ps1
+```
+
+Open `http://localhost:6080/` and you should see the GUI (Qt) race selection window.
+
+### Run scripts (recommended)
+
+- WSLg/X11 mode:
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1`
+- Smoke checks:
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1 -Smoke`
+  - `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/podman/run-wslg.ps1 -WithGpu -Smoke`
 
 ## Usage
 

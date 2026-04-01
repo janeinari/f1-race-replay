@@ -25,6 +25,7 @@ Make the app runnable inside Podman on this Windows machine with a repeatable bu
 Plans:
 - [ ] 01-01: Add container image and documentation for GUI display strategies
 - [ ] 01-02: Implement run scripts + cache mounts + sanity checks
+- [ ] 01-03: Gap closure — make WSLg/X11 mode environment-aware (remote Podman machine) and route deterministically to noVNC when unsupported
 
 ## Progress
 
